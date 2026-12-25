@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#070512">
+<title>心动 · 3D Love</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#fff;background:radial-gradient(ellipse at 50% 43%,#30103f 0%,#170b2d 42%,#080615 80%,#03030a 100%);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#stars{z-index:0}#scene{z-index:2}#fx{z-index:3;pointer-events:none}
+.aurora{position:fixed;width:85vw;height:85vw;max-width:580px;max-height:580px;left:50%;top:43%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#ff287c35 0%,#a52b9b18 38%,transparent 70%);filter:blur(35px);animation:aurora 6s ease-in-out infinite;pointer-events:none}
+@keyframes aurora{50%{opacity:.5;transform:translate(-50%,-50%) scale(1.16)}}
+main{position:relative;z-index:4;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px 20px 55px;pointer-events:none}
+.kicker{font-size:10px;letter-spacing:6px;color:#f7b8d5;opacity:.8;margin-bottom:0}
+.visual{height:min(76vw,350px);width:100%;max-width:420px}
+h1{font-size:clamp(25px,7vw,35px);font-weight:550;letter-spacing:4px;margin:0 0 12px;text-shadow:0 0 24px #ff5b9e88}
+.sub{font-size:13px;letter-spacing:3px;color:#e8c7e7}
+.note{margin-top:25px;max-width:310px;font-size:14px;line-height:2;color:#f6dced;letter-spacing:1px}
+.sign{margin-top:17px;font-size:10px;letter-spacing:4px;color:#c9a4cb88}
+.hint{position:fixed;z-index:5;bottom:27px;width:100%;text-align:center;font-size:11px;letter-spacing:2px;color:#d8b8d8aa;animation:pulse 2s infinite;pointer-events:none}
+@keyframes pulse{50%{opacity:.35}}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas><div class="aurora"></div><canvas id="scene"></canvas><canvas id="fx"></canvas>
+<main>
+ <div class="kicker">A LITTLE LOVE NOTE</div>
+ <div class="visual"></div>
+ <h1>你是我的心动</h1>
+ <div class="sub">♡ 遇见你，刚刚好 ♡</div>
+ <div class="note">世界很大，风景很多，<br>但我最想分享的，始终是有你的每一天。</div>
+ <div class="sign">WITH LOVE · FOREVER</div>
+</main>
+<div class="hint">轻触 3D 爱心 · 感受心动</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const canvas=$('scene'),ctx=canvas.getContext('2d');
+const star=$('stars'),sx=star.getContext('2d');
+const fx=$('fx'),fxc=fx.getContext('2d');
+let W=innerWidth,H=innerHeight,D=Math.min(devicePixelRatio||1,2),pts=[],stars=[],sparks=[],time=0,drag=0,dragTarget=0,lastX=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function heart(u){return {x:16*Math.pow(Math.sin(u),3),y:-(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))};}
+function makeHeart(){
+ pts=[];
+ // 在心形轮廓内部均匀撒点，并用厚度形成有体积的心形
+ for(let i=0;i<1900;i++){
+  const u=Math.random()*Math.PI*2,r=Math.sqrt(Math.random()),p=heart(u);
+  const zDepth=Math.sqrt(1-r*r)*rand(-1,1);
+  pts.push({x:p.x*r,y:p.y*r,z:zDepth*5.2,seed:rand(0,Math.PI*2),size:rand(.55,1.55),rim:r>.83});
+ }
+ // 沿心形外缘增加一圈亮晶晶的轮廓粒子
+ for(let i=0;i<330;i++){
+  const u=Math.random()*Math.PI*2,p=heart(u);
+  pts.push({x:p.x*rand(.985,1.025),y:p.y*rand(.985,1.025),z:rand(-.8,.8),seed:rand(0,6.28),size:rand(.7,1.8),rim:true});
+ }
+}
+function resize(){
+ W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);
+ for(const c of [canvas,star,fx]){c.width=W*D;c.height=H*D;c.style.width=W+'px';c.style.height=H+'px';}
+ ctx.setTransform(D,0,0,D,0,0);sx.setTransform(D,0,0,D,0,0);fxc.setTransform(D,0,0,D,0,0);
+ stars=Array.from({length:Math.floor(W*H/3600)},()=>({x:Math.random()*W,y:Math.random()*H,r:rand(.3,1.3),p:rand(0,6.28),s:rand(.006,.022)}));
+ makeHeart();
+}
+function drawStars(){
+ sx.clearRect(0,0,W,H);
+ for(const s of stars){s.p+=s.s;sx.globalAlpha=.2+.65*(.5+.5*Math.sin(s.p));sx.fillStyle='#fff';sx.beginPath();sx.arc(s.x,s.y,s.r,0,6.283);sx.fill();}
+ sx.globalAlpha=1;
+}
+function drawHeart(){
+ ctx.clearRect(0,0,W,H);
+ const cx=W/2,cy=H*.435;
+ const scale=Math.min(W/34, H/43, 10.5)*(1+.025*Math.sin(time*2.3)+.012*Math.pow(Math.max(0,Math.sin(time*2.3)),10));
+ const rotY=time*.48+drag,rotX=-.16+Math.sin(time*.7)*.09;
+ const cosY=Math.cos(rotY),sinY=Math.sin(rotY),cosX=Math.cos(rotX),sinX=Math.sin(rotX);
+ const projected=[];
+ for(const p of pts){
+  // 绕 Y 轴和 X 轴旋转，形成有透视的立体心形
+  const x1=p.x*cosY-p.z*sinY,z1=p.x*sinY+p.z*cosY;
+  const y2=p.y*cosX-z1*sinX,z2=p.y*sinX+z1*cosX;
+  const perspective=430/(430-z2*scale*.42);
+  projected.push({x:cx+x1*scale*perspective,y:cy+y2*scale*perspective,z:z2,size:p.size*perspective,rim:p.rim,seed:p.seed});
+ }
+ projected.sort((a,b)=>a.z-b.z);
+ // 环境光晕
+ const halo=ctx.createRadialGradient(cx,cy,scale*2,cx,cy,scale*20);
+ halo.addColorStop(0,'rgba(255,55,139,.15)');halo.addColorStop(1,'rgba(255,55,139,0)');
+ ctx.fillStyle=halo;ctx.fillRect(cx-scale*20,cy-scale*20,scale*40,scale*40);
+ for(const p of projected){
+  const depth=(p.z+5.5)/11;
+  const twinkle=.72+.28*Math.sin(time*2.1+p.seed);
+  const alpha=(.38+depth*.58)*twinkle;
+  ctx.globalAlpha=alpha;
+  ctx.fillStyle=p.rim?(depth>.55?'#ffe0e9':'#ff79b9'):(depth>.68?'#ffd4df':depth<.25?'#b72b75':'#ff4f9b');
+  ctx.shadowBlur=p.rim?10:4;ctx.shadowColor='#ff3d91';
+  ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.7+depth*.55),0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;ctx.shadowBlur=0;
+ // 高亮小星点
+ for(let i=0;i<7;i++){
+  const a=time*.35+i*6.283/7,rr=scale*(12+Math.sin(time+i)*1.5);
+  const x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr*.56;
+  ctx.globalAlpha=.35+.45*(.5+.5*Math.sin(time*2+i));
+  ctx.fillStyle='#ffe7f0';ctx.shadowBlur=12;ctx.shadowColor='#ff8dc0';
+  ctx.beginPath();ctx.arc(x,y,1.1,0,6.283);ctx.fill();
+ }
+ ctx.globalAlpha=1;ctx.shadowBlur=0;
+}
+function burst(x,y){
+ for(let i=0;i<110;i++)sparks.push({x,y,a:rand(0,6.283),v:rand(30,170),life:1,r:rand(.8,2.5),gold:Math.random()>.72});
+}
+function drawFx(){
+ fxc.clearRect(0,0,W,H);
+ for(let i=sparks.length-1;i>=0;i--){
+  const p=sparks[i];p.life-=.018;if(p.life<=0){sparks.splice(i,1);continue;}
+  const k=1-p.life,x=p.x+Math.cos(p.a)*p.v*k,y=p.y+Math.sin(p.a)*p.v*k;
+  fxc.globalAlpha=p.life;fxc.fillStyle=p.gold?'#ffe2b9':'#ff80bd';fxc.shadowBlur=10;fxc.shadowColor='#ff4f9d';
+  fxc.beginPath();fxc.arc(x,y,p.r*p.life,0,6.283);fxc.fill();
+ }
+ fxc.globalAlpha=1;fxc.shadowBlur=0;
+}
+function animate(){time+=.016;drag+=(dragTarget-drag)*.04;drawStars();drawHeart();drawFx();requestAnimationFrame(animate);}
+canvas.addEventListener('pointerdown',e=>{lastX=e.clientX;burst(e.clientX,e.clientY);});
+canvas.addEventListener('pointermove',e=>{if(e.buttons){dragTarget+=(e.clientX-lastX)*.008;lastX=e.clientX;}});
+document.addEventListener('pointerdown',e=>{if(e.target!==canvas)burst(e.clientX,e.clientY);});
+addEventListener('resize',resize);resize();animate();
+})();
+</script>
+</body>
+</html>
